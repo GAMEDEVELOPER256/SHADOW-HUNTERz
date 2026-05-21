@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shadow Hunter 2D - Campaign</title>
+    <style>
+        body {
+            background-color: #11141a;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            text-align: center;
+            margin: 0;
+            padding-top: 20px;
+        }
+        .game-container {
+            position: relative;
+            width: 600px;
+            height: 500px;
+            margin: 15px auto;
+        }
+        canvas {
+            background-color: #1a1f29;
+            display: block;
+            border: 4px solid #333;
+            box-shadow: 0 0 25px rgba(0,0,0,0.7);
+        }
+        .status {
+            font-size: 18px;
+            color: #ffcc00;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+        #menuOverlay {
+            position: absolute;
+            top: 4px; 
+            left: 4px;
+            width: 600px;
+            height: 500px;
+            background-color: rgba(17, 20, 26, 0.95);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 10;
+            border-radius: 4px;
+        }
+        #menuOverlay h2 {
+            font-size: 32px;
+            color: #ff3355;
+            margin-bottom: 5px;
+            letter-spacing: 2px;
+        }
+        #menuOverlay p {
+            font-size: 16px;
+            color: #94a3b8;
+            margin-bottom: 25px;
+        }
+        .play-btn {
+            background-color: #22c55e;
+            color: white;
+            border: none;
+            padding: 12px 35px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            border-radius: 5px;
+            box-shadow: 0 4px 15px rgba(34, 197, 94, 0.4);
+            transition: all 0.2s ease;
+        }
+        .play-btn:hover {
+            background-color: #16a34a;
+            transform: scale(1.05);
+        }
+    </style>
+</head>
+<body>
+
+    <h1>SHADOW HUNTER</h1>
+    <div id="gameStatus" class="status">STAGE 1: DEPLOYING</div>
+    
+    <div class="game-container">
+        <div id="menuOverlay">
+            <h2 id="menuTitle">SHADOW HUNTER</h2>
+            <p id="menuDesc">Use <b>W, A, S, D</b> keys to move. Eliminate guards from behind!</p>
+            <button class="play-btn" id="startBtn" onclick="startLevel()">START MISSION</button>
+        </div>
+        <canvas id="stealthCanvas" width="600" height="500"></canvas>
+    </div>
+
+<script>
+const canvas = document.getElementById("stealthCanvas");
+const ctx = canvas.getContext("2d");
+const statusDiv = document.getElementById("gameStatus");
+const menuOverlay = document.getElementById("menuOverlay");
+const startBtn = document.getElementById("startBtn");
+const menuTitle = document.getElementById("menuTitle");
+const menuDesc = document.getElementById("menuDesc");
+
+// --- GAME TRACKING ---
+let currentLevel = 1;
+let gameState = "MENU"; // "MENU", "PLAYING", "WIN", "LOSE"
+let player = { x: 40, y: 40, radius: 11, speed: 4 };
+let keys = { w: false, a: false, s: false, d: false };
+
+let walls = [];
+let guards = [];
+
+// --- INPUT LISTENERS ---
+window.addEventListener("keydown", function(e) {
+    if (e.key === "w" || e.key === "W") keys.w = true;
+    if (e.key === "a" || e.key === "A") keys.a = true;
+    if (e.key === "s" || e.key === "S") keys.s = true;
+    if (e.key === "d" || e.key === "D") keys.d = true;
+});
+
+window.addEventListener("keyup", function(e) {
+    if (e.key === "w" || e.key === "W") keys.w = false;
+    if (e.key === "a" || e.key === "A") keys.a = false;
+    if (e.key === "s" || e.key === "S") keys.s = false;
+    if (e.key === "d" || e.key === "D") keys.d = false;
+});
+
+// --- MAP & DIFFICULTY GENERATOR ---
+function generateMapAndGuards(level) {
+    walls = [];
+    guards = [];
+    
+    player.x = 45;
+    player.y = 45;
+
+    if (level === 1) {
+        walls = [
+            { x: 160, y: 0, w: 40, h: 180 },
+            { x: 160, y: 320, w: 40, h: 180 },
+            { x: 380, y: 120, w: 40, h: 260 },
+            { x: 0, y: 260, w: 100, h: 40 }
+        ];
+        guards = [
+            { x: 100, y: 420, angle: 0, speed: 1.4, dir: 1, type: "horiz", min: 40, max: 300 },
+            { x: 270, y: 120, angle: Math.PI/2, speed: 1.2, dir: 1, type: "vert", min: 50, max: 450 },
+            { x: 500, y: 80, angle: Math.PI, speed: 1.8, dir: 1, type: "horiz", min: 440, max: 550 }
+        ];
+    } else if (level === 2) {
+        walls = [
+            { x: 140, y: 100, w: 320, h: 40 },
+            { x: 140, y: 360, w: 320, h: 40 },
+            { x: 0, y: 220, w: 80, h: 60 },
+            { x: 520, y: 220, w: 80, h: 60 }
+        ];
+        guards = [
+            { x: 200, y: 60, angle: 0, speed: 1.6, dir: 1, type: "horiz", min: 40, max: 550 },
+            { x: 300, y: 230, angle: Math.PI, speed: 1.5, dir: -1, type: "horiz", min: 100, max: 500 },
+            { x: 100, y: 440, angle: 0, speed: 1.8, dir: 1, type: "horiz", min: 40, max: 550 },
+            { x: 500, y: 300, angle: Math.PI/2, speed: 1.4, dir: 1, type: "vert", min: 160, max: 340 }
+        ];
+    } else {
+        // Procedural generator layout for Levels 3+
+        let wallCount = Math.min(3 + level, 8);
+        for (let i = 0; i < wallCount; i++) {
+            let isVert = i % 2 === 0;
+            walls.push({
+                x: 120 + (i * 55) % 360,
+                y: 60 + (i * 75) % 320,
+                w: isVert ? 35 : 120,
+                h: isVert ? 150 : 35
+            });
+        }
+
+        let guardCount = Math.min(3 + Math.floor(level / 2), 6);
+        let baseSpeed = 1.3 + Math.min(level * 0.1, 1.2);
+
+        for (let i = 0; i < guardCount; i++) {
+            let type = i % 2 === 0 ? "horiz" : "vert";
+            guards.push({
+                x: 150 + (i * 80) % 380,
+                y: 100 + (i * 70) % 340,
+                angle: 0,
+                speed: baseSpeed + (Math.random() * 0.4),
+                dir: 1,
+                type: type,
+                min: type === "horiz" ? 50 : 60,
+                max: type === "horiz" ? 540 : 440
+            });
+        }
+    }
+}
+
+function startLevel() {
+    generateMapAndGuards(currentLevel);
+    
+    keys = { w: false, a: false, s: false, d: false };
+    menuOverlay.style.display = "none";
+    
+    gameState = "PLAYING";
+    statusDiv.innerHTML = `STAGE ${currentLevel} — GUARDS REMAINING: ${guards.length}`;
+    statusDiv.style.color = "#ffcc00";
+    
+    gameLoop();
+}
+
+function showEndScreen(result) {
+    gameState = result;
+    menuOverlay.style.display = "flex";
+    
+    if (result === "WIN") {
+        currentLevel++; // Progress the level internal counter immediately
+        
+        menuTitle.innerText = "LEVEL CLEAR!";
+        menuTitle.style.color = "#00ffcc";
+        menuDesc.innerHTML = `Clean work agent. Sector ${currentLevel - 1} secured successfully.`;
+        
+        // This explicitly updates the button text dynamically to state the next level
+        startBtn.innerText = `START LEVEL ${currentLevel}`;
+        
+        statusDiv.innerHTML = `STAGE ${currentLevel - 1} COMPLETED`;
+        statusDiv.style.color = "#00ffcc";
+    } else {
+        menuTitle.innerText = "MISSION FAILED";
+        menuTitle.style.color = "#ff3333";
+        menuDesc.innerHTML = `You were spotted on Sector ${currentLevel}. Watch out for vision cones!`;
+        
+        startBtn.innerText = "RETRY MISSION";
+        
+        statusDiv.innerHTML = `STAGE ${currentLevel} FAILED.`;
+        statusDiv.style.color = "#ff3333";
+    }
+}
+
+// --- ENGINE MECHANICS ---
+function distance(x1, y1, x2, y2) {
+    return Math.sqrt((x2 - x1)**2 + (y2 - y1)**2);
+}
+
+function checkWallCollision(x, y, radius) {
+    for (let wall of walls) {
+        let closestX = Math.max(wall.x, Math.min(x, wall.x + wall.w));
+        let closestY = Math.max(wall.y, Math.min(y, wall.y + wall.h));
+        
+        if (distance(x, y, closestX, closestY) < radius) {
+            return true; 
+        }
+    }
+    if (x - radius < 0 || x + radius > canvas.width || y - radius < 0 || y + radius > canvas.height) {
+        return true;
+    }
+    return false;
+}
+
+function gameLoop() {
+    if (gameState !== "PLAYING") return;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.fillStyle = "#2c3545";
+    for (let wall of walls) {
+        ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+        ctx.strokeStyle = "#475569";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(wall.x, wall.y, wall.w, wall.h);
+    }
+
+    let moveX = 0;
+    let moveY = 0;
+
+    if (keys.w) moveY -= player.speed;
+    if (keys.s) moveY += player.speed;
+    if (keys.a) moveX -= player.speed;
+    if (keys.d) moveX += player.speed;
+
+    if (moveX !== 0 && moveY !== 0) {
+        moveX *= 0.7071;
+        moveY *= 0.7071;
+    }
+
+    if (moveX !== 0 && !checkWallCollision(player.x + moveX, player.y, player.radius)) {
+        player.x += moveX;
+    }
+    if (moveY !== 0 && !checkWallCollision(player.x, player.y + moveY, player.radius)) {
+        player.y += moveY;
+    }
+
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#ff3355"; 
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = "#ff3355";
+    ctx.fill();
+    ctx.closePath();
+    ctx.shadowBlur = 0; 
+
+    for (let i = guards.length - 1; i >= 0; i--) {
+        let g = guards[i];
+
+        if (g.type === "horiz") {
+            g.x += g.speed * g.dir;
+            g.angle = g.dir === 1 ? 0 : Math.PI;
+            if (g.x > g.max || g.x < g.min) g.dir *= -1;
+        } else {
+            g.y += g.speed * g.dir;
+            g.angle = g.dir === 1 ? Math.PI / 2 : -Math.PI / 2;
+            if (g.y > g.max || g.y < g.min) g.dir *= -1;
+        }
+
+        let coneAngle = 0.55 + Math.min(currentLevel * 0.01, 0.15); 
+        let coneRange = 135 + Math.min(currentLevel * 3, 45); 
+        
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(g.x, g.y);
+        ctx.arc(g.x, g.y, coneRange, g.angle - coneAngle, g.angle + coneAngle);
+        ctx.closePath();
+        ctx.fillStyle = "rgba(255, 230, 100, 0.12)"; 
+        ctx.fill();
+        ctx.restore();
+
+        let pDist = distance(g.x, g.y, player.x, player.y);
+        if (pDist < coneRange) {
+            let angleToPlayer = Math.atan2(player.y - g.y, player.x - g.x);
+            let angleDiff = Math.atan2(Math.sin(angleToPlayer - g.angle), Math.cos(angleToPlayer - g.angle));
+            
+            if (Math.abs(angleDiff) < coneAngle) {
+                showEndScreen("LOSE");
+                return;
+            }
+        }
+
+        if (pDist < player.radius + 12) {
+            guards.splice(i, 1); 
+            statusDiv.innerHTML = `STAGE ${currentLevel} — GUARDS REMAINING: ${guards.length}`;
+            
+            if (guards.length === 0) {
+                showEndScreen("WIN");
+                return;
+            }
+            continue; 
+        }
+
+        ctx.beginPath();
+        ctx.arc(g.x, g.y, 12, 0, Math.PI * 2);
+        ctx.fillStyle = "#22c55e"; 
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#fff";
+        ctx.stroke();
+        ctx.closePath();
+    }
+
+    requestAnimationFrame(gameLoop);
+}
+
+// Draw preview background
+generateMapAndGuards(1);
+ctx.fillStyle = "#2c3545";
+for (let wall of walls) {
+    ctx.fillRect(wall.x, wall.y, wall.w, wall.h);
+}
+</script>
+
+</body>
+</html>
